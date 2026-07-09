@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <title>Study Tutor Chatbot</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: 'Gill Sans', 'Gill Sans MT', Calibri, 'Trebuchet MS', sans-serif;
+      max-width: 700px;
+      margin: 40px auto;
+      padding: 0 16px;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      min-height: 100vh;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+      padding: 24px;
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      color: #1a1a2e;
+      font-family: 'Trebuchet MS', Arial, sans-serif;
+      font-size: 26px;
+      margin: 0 0 4px;
+    }
+
+    .subtitle {
+      color: #888;
+      font-size: 13px;
+      margin: 0 0 16px;
+    }
+
+    .llm-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #f4f4f8;
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+    }
+
+    .llm-bar label {
+      font-size: 13px;
+      font-weight: 600;
+      color: #444;
+      white-space: nowrap;
+    }
+
+    .llm-bar select {
+      flex: 1;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid #ddd;
+      font-size: 14px;
+      background: #fff;
+      cursor: pointer;
+    }
+
+    .llm-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 20px;
+      white-space: nowrap;
+    }
+
+    .badge-groq    { background: #e8f5e9; color: #2e7d32; }
+    .badge-gemini  { background: #e3f2fd; color: #1565c0; }
+    .badge-mistral { background: #fff3e0; color: #e65100; }
+
+    #chat {
+      border: 1px solid #e6e6f0;
+      background: #f7f7fb;
+      border-radius: 12px;
+      padding: 16px;
+      height: 420px;
+      overflow-y: auto;
+      margin-bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    #chat:empty::before {
+      content: "Ask me anything to get started \1F393";
+      color: #aaa;
+      margin: auto;
+      font-size: 14px;
+    }
+
+    .msg-wrap { display: flex; flex-direction: column; }
+    .msg-wrap.user { align-items: flex-end; }
+    .msg-wrap.bot  { align-items: flex-start; }
+
+    .msg-label {
+      font-size: 11px;
+      color: #999;
+      margin-bottom: 3px;
+      padding: 0 4px;
+    }
+
+    .msg {
+      max-width: 78%;
+      padding: 10px 14px;
+      border-radius: 16px;
+      line-height: 1.5;
+      font-size: 14px;
+      word-wrap: break-word;
+      animation: pop 0.15s ease-out;
+      white-space: pre-wrap;
+    }
+
+    @keyframes pop {
+      from { transform: scale(0.94); opacity: 0; }
+      to   { transform: scale(1);    opacity: 1; }
+    }
+
+    .user .msg {
+      background: linear-gradient(135deg, #0f3460, #1a1a2e);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+
+    .bot .msg {
+      background: #fff;
+      color: #2a2a2a;
+      border: 1px solid #e6e6f0;
+      border-bottom-left-radius: 4px;
+    }
+
+    .bot .msg.typing { color: #aaa; font-style: italic; }
+
+    form {
+      display: flex;
+      gap: 8px;
+    }
+
+    input {
+      flex: 1;
+      padding: 10px 16px;
+      border: 1px solid #ddd;
+      border-radius: 24px;
+      outline: none;
+      font-size: 14px;
+      transition: border-color 0.15s;
+    }
+
+    input:focus { border-color: #0f3460; }
+
+    button {
+      padding: 10px 22px;
+      border: none;
+      border-radius: 24px;
+      background: linear-gradient(135deg, #0f3460, #1a1a2e);
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+
+    button:hover    { opacity: 0.85; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+  </style>
+</head>
+
+<body>
+  <div class="card">
+    <div class="header">
+      <h1>Study Tutor</h1>
+      <p class="subtitle">Prompt Engineering Assignment — LLM Comparison Chatbot</p>
+    </div>
+
+    <div class="llm-bar">
+      <label>LLM:</label>
+      <select id="llm-select">
+        <option value="groq">Groq — Llama 3.3 70B</option>
+        <option value="gemini">Gemini 2.5 Flash</option>
+        <option value="openrouter">Qwen 3 (OpenRouter)</option>
+      </select>
+      <span id="llm-badge" class="llm-badge badge-groq">Groq</span>
+    </div>
+
+    <div id="chat"></div>
+
+    <form id="chat-form">
+      <input id="input" type="text" placeholder="Ask the tutor anything..." autocomplete="off" required />
+      <button type="submit">Send</button>
+    </form>
+  </div>
+
+  <script>
+    const chat       = document.getElementById("chat");
+    const form       = document.getElementById("chat-form");
+    const input      = document.getElementById("input");
+    const button     = form.querySelector("button");
+    const llmSelect  = document.getElementById("llm-select");
+    const llmBadge   = document.getElementById("llm-badge");
+
+    const LLM_META = {
+      groq:    { label: "Groq",    cls: "badge-groq"     },
+      gemini:  { label: "Gemini",  cls: "badge-gemini"   },
+      openrouter: { label: "Qwen 3", cls: "badge-mistral" },
+    };
+
+    llmSelect.addEventListener("change", () => {
+      const meta = LLM_META[llmSelect.value];
+      llmBadge.textContent = meta.label;
+      llmBadge.className   = `llm-badge ${meta.cls}`;
+    });
+
+    function addMessage(text, sender, label = "") {
+      const wrap = document.createElement("div");
+      wrap.className = `msg-wrap ${sender}`;
+
+      if (label) {
+        const lbl = document.createElement("div");
+        lbl.className = "msg-label";
+        lbl.textContent = label;
+        wrap.appendChild(lbl);
+      }
+
+      const div = document.createElement("div");
+      div.className = "msg";
+      div.textContent = text;
+      wrap.appendChild(div);
+      chat.appendChild(wrap);
+      chat.scrollTop = chat.scrollHeight;
+      return div;
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const message = input.value.trim();
+      if (!message) return;
+
+      const llm  = llmSelect.value;
+      const meta = LLM_META[llm];
+
+      addMessage(message, "user", "You");
+      input.value    = "";
+      button.disabled = true;
+
+      const typingDiv = addMessage("Thinking...", "bot typing", meta.label);
+
+      try {
+        const res  = await fetch("/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message, llm }),
+        });
+        const data = await res.json();
+        typingDiv.closest(".msg-wrap").remove();
+        addMessage(data.reply || data.error || "Something went wrong.", "bot", meta.label);
+      } catch (err) {
+        typingDiv.closest(".msg-wrap").remove();
+        addMessage("Error reaching server.", "bot", meta.label);
+      } finally {
+        button.disabled = false;
+        input.focus();
+      }
+    });
+  </script>
+</body>
+
+</html>
